@@ -1,6 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  FormEvent,
+  useEffect,
+  useState,
+} from "react";
 
 type Company = {
   id: number;
@@ -9,7 +14,6 @@ type Company = {
   registration_number: string | null;
   created_at: string;
 };
-
 
 function formatDate(date: string) {
   return new Date(date).toLocaleString(
@@ -24,8 +28,9 @@ function formatDate(date: string) {
   );
 }
 
-
 export default function CompanyForm() {
+  const router = useRouter();
+
   const [company, setCompany] =
     useState<Company | null>(null);
 
@@ -52,8 +57,9 @@ export default function CompanyForm() {
   const [success, setSuccess] =
     useState("");
 
-
   useEffect(() => {
+    let active = true;
+
     async function loadCompany() {
       try {
         const response = await fetch(
@@ -63,48 +69,63 @@ export default function CompanyForm() {
           }
         );
 
+        if (!active) {
+          return;
+        }
+
         if (response.status === 401) {
-          window.location.href = "/login";
+          router.replace("/login");
           return;
         }
 
         const data =
           await response.json();
 
+        if (!active) {
+          return;
+        }
+
         if (!response.ok) {
           setError(
             data.detail ??
               "Unable to load company information."
           );
+
           return;
         }
 
         if (data.company) {
           setCompany(data.company);
           setName(data.company.name);
+
           setIndustry(
             data.company.industry
           );
+
           setRegistrationNumber(
             data.company
-              .registration_number ??
-              ""
+              .registration_number ?? ""
           );
         }
-
       } catch {
-        setError(
-          "An unexpected error occurred while loading company information."
-        );
-
+        if (active) {
+          setError(
+            "An unexpected error occurred while loading company information."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     void loadCompany();
-  }, []);
 
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
@@ -118,6 +139,7 @@ export default function CompanyForm() {
       setError(
         "Please enter the company name."
       );
+
       return;
     }
 
@@ -125,6 +147,7 @@ export default function CompanyForm() {
       setError(
         "Please enter the company industry."
       );
+
       return;
     }
 
@@ -132,8 +155,7 @@ export default function CompanyForm() {
 
     const body = {
       name: name.trim(),
-      industry:
-        industry.trim(),
+      industry: industry.trim(),
       registration_number:
         registrationNumber.trim() ||
         null,
@@ -152,15 +174,12 @@ export default function CompanyForm() {
               "application/json",
           },
 
-          body: JSON.stringify(
-            body
-          ),
+          body: JSON.stringify(body),
         }
       );
 
       if (response.status === 401) {
-        window.location.href =
-          "/login";
+        router.replace("/login");
         return;
       }
 
@@ -172,15 +191,16 @@ export default function CompanyForm() {
           data.detail ??
             "Unable to save company information."
         );
+
         return;
       }
 
       setCompany(data);
       setName(data.name);
       setIndustry(data.industry);
+
       setRegistrationNumber(
-        data.registration_number ??
-          ""
+        data.registration_number ?? ""
       );
 
       setSuccess(
@@ -188,24 +208,19 @@ export default function CompanyForm() {
           ? "Company information updated successfully."
           : "Company profile created successfully."
       );
-
     } catch {
       setError(
         "An unexpected error occurred while saving company information."
       );
-
     } finally {
       setSaving(false);
     }
   }
 
-
   if (loading) {
     return (
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
-
         <div className="flex min-h-56 flex-col items-center justify-center text-center">
-
           <div className="mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-sky-900" />
 
           <h2 className="text-lg font-bold text-slate-900">
@@ -215,20 +230,14 @@ export default function CompanyForm() {
           <p className="mt-2 text-sm text-slate-500">
             Please wait while the company profile is loaded.
           </p>
-
         </div>
-
       </section>
     );
   }
 
-
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-
-      {/* Header */}
       <section>
-
         <h1 className="text-3xl font-extrabold tracking-tight text-slate-950">
           Company Information
         </h1>
@@ -236,20 +245,13 @@ export default function CompanyForm() {
         <p className="mt-1 text-sm text-slate-500">
           Manage the company profile used for financial analysis and reporting.
         </p>
-
       </section>
 
-
-      {/* Summary */}
       {company && (
         <section className="grid gap-3 md:grid-cols-2">
-
           <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
-
             <div className="flex items-center gap-3">
-
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-800">
-
                 <svg
                   width="19"
                   height="19"
@@ -265,7 +267,6 @@ export default function CompanyForm() {
                   <path d="M9 9h1" />
                   <path d="M14 9h1" />
                 </svg>
-
               </div>
 
               <div>
@@ -277,18 +278,12 @@ export default function CompanyForm() {
                   #{company.id}
                 </p>
               </div>
-
             </div>
-
           </div>
 
-
           <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)]">
-
             <div className="flex items-center gap-3">
-
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-
                 <svg
                   width="19"
                   height="19"
@@ -306,11 +301,11 @@ export default function CompanyForm() {
                     y="4"
                     rx="2"
                   />
+
                   <path d="M16 2v4" />
                   <path d="M8 2v4" />
                   <path d="M3 10h18" />
                 </svg>
-
               </div>
 
               <div>
@@ -324,20 +319,13 @@ export default function CompanyForm() {
                   )}
                 </p>
               </div>
-
             </div>
-
           </div>
-
         </section>
       )}
 
-
-      {/* Details */}
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.06)] md:p-6">
-
         <div className="mb-5">
-
           <h2 className="text-xl font-bold text-slate-950">
             {company
               ? "Company Details"
@@ -349,23 +337,19 @@ export default function CompanyForm() {
               ? "Update the company information linked to your account."
               : "Add the company information required to begin financial analysis."}
           </p>
-
         </div>
-
 
         <form
           onSubmit={handleSubmit}
           className="space-y-4"
         >
-
-          {/* Company Name */}
           <div>
-
             <label
               htmlFor="companyName"
               className="mb-1.5 block text-sm font-semibold text-slate-700"
             >
               Company Name
+
               <span className="ml-1 text-red-500">
                 *
               </span>
@@ -384,18 +368,15 @@ export default function CompanyForm() {
               className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-sky-600 focus:ring-2 focus:ring-sky-100"
               required
             />
-
           </div>
 
-
-          {/* Industry */}
           <div>
-
             <label
               htmlFor="industry"
               className="mb-1.5 block text-sm font-semibold text-slate-700"
             >
               Industry
+
               <span className="ml-1 text-red-500">
                 *
               </span>
@@ -418,15 +399,10 @@ export default function CompanyForm() {
             <p className="mt-1.5 text-xs text-slate-400">
               Example: Food Manufacturing
             </p>
-
           </div>
 
-
-          {/* Registration */}
           <div>
-
             <div className="mb-1.5 flex items-center justify-between">
-
               <label
                 htmlFor="registrationNumber"
                 className="text-sm font-semibold text-slate-700"
@@ -437,7 +413,6 @@ export default function CompanyForm() {
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
                 Optional
               </span>
-
             </div>
 
             <input
@@ -452,13 +427,10 @@ export default function CompanyForm() {
               placeholder="Enter registration number"
               className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-sky-600 focus:ring-2 focus:ring-sky-100"
             />
-
           </div>
-
 
           {error && (
             <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-100 font-bold">
                 !
               </span>
@@ -466,14 +438,11 @@ export default function CompanyForm() {
               <span className="font-medium">
                 {error}
               </span>
-
             </div>
           )}
 
-
           {success && (
             <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-bold">
                 ✓
               </span>
@@ -481,14 +450,10 @@ export default function CompanyForm() {
               <span className="font-medium">
                 {success}
               </span>
-
             </div>
           )}
 
-
-          {/* Save */}
           <div className="flex justify-end border-t border-slate-200 pt-4">
-
             <button
               type="submit"
               disabled={saving}
@@ -500,13 +465,9 @@ export default function CompanyForm() {
                   ? "Save Changes"
                   : "Create Company"}
             </button>
-
           </div>
-
         </form>
-
       </section>
-
     </div>
   );
 }
