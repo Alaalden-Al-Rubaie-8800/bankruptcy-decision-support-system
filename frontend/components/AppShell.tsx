@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import {
+  usePathname,
+  useRouter,
+} from "next/navigation";
 import {
   ReactNode,
   useEffect,
   useState,
 } from "react";
 
-
-const navItems = [
+const mainNavItems = [
   {
     href: "/dashboard",
     label: "Dashboard",
@@ -32,12 +34,33 @@ const navItems = [
   },
 ];
 
+const agentNavItems = [
+  {
+    href: "/agent",
+    label: "Agent Overview",
+  },
+  {
+    href: "/agent/actions",
+    label: "Agent Actions",
+  },
+  {
+    href: "/monitoring",
+    label: "Monitoring Center",
+  },
+  {
+    href: "/re-evaluations",
+    label: "Re-Evaluations",
+  },
+  {
+    href: "/activity",
+    label: "Activity",
+  },
+];
 
 const adminNavItem = {
   href: "/admin",
   label: "Admin Panel",
 };
-
 
 export default function AppShell({
   children,
@@ -47,10 +70,14 @@ export default function AppShell({
   const pathname = usePathname();
   const router = useRouter();
 
-  const [busy, setBusy] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [busy, setBusy] =
+    useState(false);
 
+  const [menuOpen, setMenuOpen] =
+    useState(false);
+
+  const [isAdmin, setIsAdmin] =
+    useState(false);
 
   useEffect(() => {
     async function loadCurrentUser() {
@@ -66,7 +93,8 @@ export default function AppShell({
           return;
         }
 
-        const user = await response.json();
+        const user =
+          await response.json();
 
         setIsAdmin(
           user?.role === "admin"
@@ -79,14 +107,28 @@ export default function AppShell({
     void loadCurrentUser();
   }, []);
 
+  const visibleMainNavItems =
+    isAdmin
+      ? [
+          ...mainNavItems,
+          adminNavItem,
+        ]
+      : mainNavItems;
 
-  const visibleNavItems = isAdmin
-    ? [
-        ...navItems,
-        adminNavItem,
-      ]
-    : navItems;
+  function isActive(
+    href: string
+  ) {
+    if (href === "/agent") {
+      return pathname === "/agent";
+    }
 
+    return (
+      pathname === href ||
+      pathname.startsWith(
+        `${href}/`
+      )
+    );
+  }
 
   async function logout() {
     setBusy(true);
@@ -99,22 +141,23 @@ export default function AppShell({
         }
       );
 
-      router.replace("/login");
+      router.replace(
+        "/login"
+      );
+
       router.refresh();
     } finally {
       setBusy(false);
     }
   }
 
-
   function closeMenu() {
     setMenuOpen(false);
   }
 
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <aside className="fixed left-0 top-0 hidden h-screen w-72 border-r border-slate-800 bg-slate-950 px-5 py-7 text-white lg:block">
+      <aside className="fixed left-0 top-0 hidden h-screen w-72 overflow-y-auto border-r border-slate-800 bg-slate-950 px-5 py-7 text-white lg:block">
         <div className="mb-8">
           <p className="text-xs font-semibold text-sky-300">
             Decision Support System
@@ -125,26 +168,71 @@ export default function AppShell({
           </h1>
         </div>
 
+        <nav className="space-y-6">
+          <div className="space-y-2">
+            {visibleMainNavItems
+              .slice(0, 1)
+              .map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`nav-link ${
+                    isActive(
+                      item.href
+                    )
+                      ? "nav-link-active"
+                      : ""
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+          </div>
 
-        <nav className="space-y-2">
-          {visibleNavItems.map(
-            (item) => (
-              <Link
-                key={item.href}
-                className={`nav-link ${
-                  pathname === item.href
-                    ? "nav-link-active"
-                    : ""
-                }`}
-                href={item.href}
-              >
-                {item.label}
-              </Link>
-            )
-          )}
+          <div>
+
+            <div className="space-y-2">
+              {agentNavItems.map(
+                (item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`nav-link ${
+                      isActive(
+                        item.href
+                      )
+                        ? "nav-link-active"
+                        : ""
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                )
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {visibleMainNavItems
+              .slice(1)
+              .map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`nav-link ${
+                    isActive(
+                      item.href
+                    )
+                      ? "nav-link-active"
+                      : ""
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+          </div>
         </nav>
       </aside>
-
 
       <main className="lg:ml-72">
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur md:px-8">
@@ -154,7 +242,6 @@ export default function AppShell({
                 Financial Decision Support
               </p>
             </div>
-
 
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -172,7 +259,6 @@ export default function AppShell({
                   : "Menu"}
               </button>
 
-
               <button
                 className="btn-secondary"
                 type="button"
@@ -186,31 +272,98 @@ export default function AppShell({
             </div>
           </div>
 
-
           {menuOpen && (
             <nav className="mx-auto mt-4 max-w-7xl rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:hidden">
-              <div className="grid gap-2 sm:grid-cols-2">
-                {visibleNavItems.map(
-                  (item) => (
+              <div className="grid gap-2">
+                {visibleMainNavItems
+                  .slice(0, 1)
+                  .map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
-                      onClick={closeMenu}
-                      className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                        pathname === item.href
+                      onClick={
+                        closeMenu
+                      }
+                      className={`rounded-xl px-4 py-3 text-sm font-semibold ${
+                        isActive(
+                          item.href
+                        )
                           ? "bg-slate-900 text-white"
-                          : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                          : "bg-slate-50 text-slate-700"
                       }`}
                     >
                       {item.label}
                     </Link>
-                  )
-                )}
+                  ))}
+
+                <div className="mt-2 border-t border-slate-200 pt-3">
+
+                  <div className="grid gap-2">
+                    {agentNavItems.map(
+                      (item) => (
+                        <Link
+                          key={
+                            item.href
+                          }
+                          href={
+                            item.href
+                          }
+                          onClick={
+                            closeMenu
+                          }
+                          className={`rounded-xl px-4 py-3 text-sm font-semibold ${
+                            isActive(
+                              item.href
+                            )
+                              ? "bg-slate-900 text-white"
+                              : "bg-slate-50 text-slate-700"
+                          }`}
+                        >
+                          {
+                            item.label
+                          }
+                        </Link>
+                      )
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-2 border-t border-slate-200 pt-3">
+                  <div className="grid gap-2">
+                    {visibleMainNavItems
+                      .slice(1)
+                      .map(
+                        (item) => (
+                          <Link
+                            key={
+                              item.href
+                            }
+                            href={
+                              item.href
+                            }
+                            onClick={
+                              closeMenu
+                            }
+                            className={`rounded-xl px-4 py-3 text-sm font-semibold ${
+                              isActive(
+                                item.href
+                              )
+                                ? "bg-slate-900 text-white"
+                                : "bg-slate-50 text-slate-700"
+                            }`}
+                          >
+                            {
+                              item.label
+                            }
+                          </Link>
+                        )
+                      )}
+                  </div>
+                </div>
               </div>
             </nav>
           )}
         </header>
-
 
         <div className="mx-auto max-w-7xl p-4 md:p-8">
           {children}

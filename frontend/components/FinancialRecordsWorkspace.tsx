@@ -1,11 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   FormEvent,
   useEffect,
   useState,
 } from "react";
-
 
 type FinancialRecord = {
   id: number;
@@ -21,7 +21,6 @@ type FinancialRecord = {
   created_at: string;
 };
 
-
 type FormState = {
   fiscal_year: string;
   total_assets: string;
@@ -33,11 +32,9 @@ type FormState = {
   operating_cash_flow: string;
 };
 
-
 const emptyForm: FormState = {
   fiscal_year:
     new Date().getFullYear().toString(),
-
   total_assets: "",
   total_liabilities: "",
   current_assets: "",
@@ -46,7 +43,6 @@ const emptyForm: FormState = {
   net_income: "",
   operating_cash_flow: "",
 };
-
 
 function formatNumber(
   value: string | number
@@ -65,15 +61,14 @@ function formatNumber(
   ).format(number);
 }
 
-
 export default function FinancialRecordsWorkspace() {
+  const router = useRouter();
+
   const [records, setRecords] =
     useState<FinancialRecord[]>([]);
 
   const [form, setForm] =
-    useState<FormState>(
-      emptyForm
-    );
+    useState<FormState>(emptyForm);
 
   const [loading, setLoading] =
     useState(true);
@@ -84,16 +79,12 @@ export default function FinancialRecordsWorkspace() {
   const [
     deletingId,
     setDeletingId,
-  ] = useState<number | null>(
-    null
-  );
+  ] = useState<number | null>(null);
 
   const [
     editingId,
     setEditingId,
-  ] = useState<number | null>(
-    null
-  );
+  ] = useState<number | null>(null);
 
   const [
     recordToDelete,
@@ -108,30 +99,81 @@ export default function FinancialRecordsWorkspace() {
   const [success, setSuccess] =
     useState("");
 
-
   useEffect(() => {
-    void loadRecords();
-  }, []);
+    let active = true;
 
-
-  async function loadRecords() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response =
-        await fetch(
+    async function loadInitialRecords() {
+      try {
+        const response = await fetch(
           "/api/financial-records",
           {
             cache: "no-store",
           }
         );
 
-      if (
-        response.status === 401
-      ) {
-        window.location.href =
-          "/login";
+        if (!active) {
+          return;
+        }
+
+        if (response.status === 401) {
+          router.replace("/login");
+          return;
+        }
+
+        const data =
+          await response.json();
+
+        if (!active) {
+          return;
+        }
+
+        if (!response.ok) {
+          setError(
+            data.detail ??
+              "Unable to load financial records."
+          );
+          return;
+        }
+
+        setRecords(
+          Array.isArray(data)
+            ? data
+            : []
+        );
+      } catch {
+        if (active) {
+          setError(
+            "An unexpected error occurred while loading financial records."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadInitialRecords();
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  async function loadRecords() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(
+        "/api/financial-records",
+        {
+          cache: "no-store",
+        }
+      );
+
+      if (response.status === 401) {
+        router.replace("/login");
         return;
       }
 
@@ -151,36 +193,29 @@ export default function FinancialRecordsWorkspace() {
           ? data
           : []
       );
-
     } catch {
       setError(
         "An unexpected error occurred while loading financial records."
       );
-
     } finally {
       setLoading(false);
     }
   }
 
-
   function updateField(
     field: keyof FormState,
     value: string
   ) {
-    setForm(
-      (current) => ({
-        ...current,
-        [field]: value,
-      })
-    );
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
   }
 
-
   function validateForm() {
-    const year =
-      Number(
-        form.fiscal_year
-      );
+    const year = Number(
+      form.fiscal_year
+    );
 
     if (
       !Number.isInteger(year) ||
@@ -189,7 +224,6 @@ export default function FinancialRecordsWorkspace() {
     ) {
       return "Please enter a valid fiscal year between 2000 and 2100.";
     }
-
 
     const fields: Array<
       keyof FormState
@@ -201,14 +235,10 @@ export default function FinancialRecordsWorkspace() {
       "total_revenue",
     ];
 
-
-    for (
-      const field of fields
-    ) {
-      const value =
-        Number(
-          form[field]
-        );
+    for (const field of fields) {
+      const value = Number(
+        form[field]
+      );
 
       if (
         !Number.isFinite(value) ||
@@ -218,17 +248,13 @@ export default function FinancialRecordsWorkspace() {
       }
     }
 
-
     if (
       !Number.isFinite(
-        Number(
-          form.net_income
-        )
+        Number(form.net_income)
       )
     ) {
       return "Please enter a valid net income value.";
     }
-
 
     if (
       !Number.isFinite(
@@ -240,17 +266,14 @@ export default function FinancialRecordsWorkspace() {
       return "Please enter a valid operating cash flow value.";
     }
 
-
     return "";
   }
-
 
   function resetForm() {
     setEditingId(null);
 
     setForm({
       ...emptyForm,
-
       fiscal_year:
         new Date()
           .getFullYear()
@@ -261,13 +284,10 @@ export default function FinancialRecordsWorkspace() {
     setSuccess("");
   }
 
-
   function startEditing(
     record: FinancialRecord
   ) {
-    setEditingId(
-      record.id
-    );
+    setEditingId(record.id);
 
     setForm({
       fiscal_year:
@@ -304,7 +324,6 @@ export default function FinancialRecordsWorkspace() {
     });
   }
 
-
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
@@ -317,129 +336,96 @@ export default function FinancialRecordsWorkspace() {
       validateForm();
 
     if (validationError) {
-      setError(
-        validationError
-      );
-
+      setError(validationError);
       return;
     }
 
     setSaving(true);
 
-
     const body = {
-      fiscal_year:
-        Number(
-          form.fiscal_year
-        ),
+      fiscal_year: Number(
+        form.fiscal_year
+      ),
 
-      total_assets:
-        Number(
-          form.total_assets
-        ),
+      total_assets: Number(
+        form.total_assets
+      ),
 
-      total_liabilities:
-        Number(
-          form.total_liabilities
-        ),
+      total_liabilities: Number(
+        form.total_liabilities
+      ),
 
-      current_assets:
-        Number(
-          form.current_assets
-        ),
+      current_assets: Number(
+        form.current_assets
+      ),
 
-      current_liabilities:
-        Number(
-          form.current_liabilities
-        ),
+      current_liabilities: Number(
+        form.current_liabilities
+      ),
 
-      total_revenue:
-        Number(
-          form.total_revenue
-        ),
+      total_revenue: Number(
+        form.total_revenue
+      ),
 
-      net_income:
-        Number(
-          form.net_income
-        ),
+      net_income: Number(
+        form.net_income
+      ),
 
-      operating_cash_flow:
-        Number(
-          form.operating_cash_flow
-        ),
+      operating_cash_flow: Number(
+        form.operating_cash_flow
+      ),
     };
-
 
     try {
       const isEditing =
         editingId !== null;
 
-      const url =
-        isEditing
-          ? `/api/financial-records/${editingId}`
-          : "/api/financial-records";
+      const url = isEditing
+        ? `/api/financial-records/${editingId}`
+        : "/api/financial-records";
 
+      const response = await fetch(
+        url,
+        {
+          method: isEditing
+            ? "PUT"
+            : "POST",
 
-      const response =
-        await fetch(
-          url,
-          {
-            method:
-              isEditing
-                ? "PUT"
-                : "POST",
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
 
-            headers: {
-              "Content-Type":
-                "application/json",
-            },
+          body: JSON.stringify(body),
+        }
+      );
 
-            body:
-              JSON.stringify(
-                body
-              ),
-          }
-        );
-
-
-      if (
-        response.status === 401
-      ) {
-        window.location.href =
-          "/login";
-
+      if (response.status === 401) {
+        router.replace("/login");
         return;
       }
-
 
       const data =
         await response.json();
 
-
       if (!response.ok) {
         setError(
           data.detail ??
-            (
-              isEditing
-                ? "Unable to update the financial record."
-                : "Unable to create the financial record."
-            )
+            (isEditing
+              ? "Unable to update the financial record."
+              : "Unable to create the financial record.")
         );
 
         return;
       }
 
-
       if (isEditing) {
-        setRecords(
-          (current) =>
-            current.map(
-              (record) =>
-                record.id ===
-                editingId
-                  ? data
-                  : record
-            )
+        setRecords((current) =>
+          current.map((record) =>
+            record.id === editingId
+              ? data
+              : record
+          )
         );
 
         setSuccess(
@@ -450,24 +436,19 @@ export default function FinancialRecordsWorkspace() {
 
         setForm({
           ...emptyForm,
-
           fiscal_year:
             new Date()
               .getFullYear()
               .toString(),
         });
-
       } else {
-        setRecords(
-          (current) => [
-            data,
-            ...current,
-          ]
-        );
+        setRecords((current) => [
+          data,
+          ...current,
+        ]);
 
         setForm({
           ...emptyForm,
-
           fiscal_year: (
             Number(
               form.fiscal_year
@@ -479,28 +460,22 @@ export default function FinancialRecordsWorkspace() {
           "Financial record saved successfully."
         );
       }
-
     } catch {
       setError(
         editingId !== null
           ? "An unexpected error occurred while updating the financial record."
           : "An unexpected error occurred while saving the financial record."
       );
-
     } finally {
       setSaving(false);
     }
   }
 
-
   function requestDelete(
     record: FinancialRecord
   ) {
-    setRecordToDelete(
-      record
-    );
+    setRecordToDelete(record);
   }
-
 
   async function confirmDelete() {
     if (!recordToDelete) {
@@ -513,29 +488,20 @@ export default function FinancialRecordsWorkspace() {
     setError("");
     setSuccess("");
 
-    setDeletingId(
-      record.id
-    );
+    setDeletingId(record.id);
 
     try {
-      const response =
-        await fetch(
-          `/api/financial-records/${record.id}`,
-          {
-            method: "DELETE",
-          }
-        );
+      const response = await fetch(
+        `/api/financial-records/${record.id}`,
+        {
+          method: "DELETE",
+        }
+      );
 
-
-      if (
-        response.status === 401
-      ) {
-        window.location.href =
-          "/login";
-
+      if (response.status === 401) {
+        router.replace("/login");
         return;
       }
-
 
       if (!response.ok) {
         let message =
@@ -548,59 +514,44 @@ export default function FinancialRecordsWorkspace() {
           message =
             data.detail ??
             message;
-
         } catch {
           // No JSON response body.
         }
 
         setError(message);
-
         return;
       }
 
-
-      setRecords(
-        (current) =>
-          current.filter(
-            (item) =>
-              item.id !==
-              record.id
-          )
+      setRecords((current) =>
+        current.filter(
+          (item) =>
+            item.id !== record.id
+        )
       );
 
-
       if (
-        editingId ===
-        record.id
+        editingId === record.id
       ) {
         resetForm();
       }
-
 
       setSuccess(
         "Financial record deleted successfully."
       );
 
-      setRecordToDelete(
-        null
-      );
-
+      setRecordToDelete(null);
     } catch {
       setError(
         "An unexpected error occurred while deleting the financial record."
       );
-
     } finally {
       setDeletingId(null);
     }
   }
 
-
   return (
     <>
       <div className="mx-auto max-w-6xl space-y-5">
-
-        {/* Page Header */}
         <section>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-950">
             Financial Records
@@ -611,12 +562,8 @@ export default function FinancialRecordsWorkspace() {
           </p>
         </section>
 
-
-        {/* Form */}
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.06)] md:p-6">
-
           <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-
             <div>
               <h2 className="text-xl font-bold text-slate-950">
                 {editingId !== null
@@ -629,7 +576,6 @@ export default function FinancialRecordsWorkspace() {
               </p>
             </div>
 
-
             {editingId !== null && (
               <button
                 type="button"
@@ -640,28 +586,23 @@ export default function FinancialRecordsWorkspace() {
                 Cancel Editing
               </button>
             )}
-
           </div>
-
 
           <form
             onSubmit={handleSubmit}
             className="space-y-5"
           >
-
-            {/* Fiscal Year */}
             <div className="max-w-xs">
-
               <label
                 htmlFor="fiscalYear"
                 className="mb-1.5 block text-sm font-semibold text-slate-700"
               >
                 Fiscal Year
+
                 <span className="ml-1 text-red-500">
                   *
                 </span>
               </label>
-
 
               <input
                 id="fiscalYear"
@@ -674,19 +615,14 @@ export default function FinancialRecordsWorkspace() {
                 value={
                   form.fiscal_year
                 }
-                onChange={(
-                  event
-                ) => {
+                onChange={(event) => {
                   const value =
                     event.target.value
                       .replace(
                         /[^0-9]/g,
                         ""
                       )
-                      .slice(
-                        0,
-                        4
-                      );
+                      .slice(0, 4);
 
                   updateField(
                     "fiscal_year",
@@ -701,20 +637,12 @@ export default function FinancialRecordsWorkspace() {
                 }}
                 required
               />
-
             </div>
 
-
-            {/* Main Sections */}
             <div className="grid gap-5 lg:grid-cols-2">
-
-              {/* Balance Sheet */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
-
                 <div className="mb-4 flex items-center gap-3">
-
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-800">
-
                     <svg
                       width="18"
                       height="18"
@@ -730,7 +658,6 @@ export default function FinancialRecordsWorkspace() {
                       <path d="M9 10h6" />
                       <path d="M9 14h6" />
                     </svg>
-
                   </div>
 
                   <div>
@@ -742,12 +669,9 @@ export default function FinancialRecordsWorkspace() {
                       Assets and liabilities
                     </p>
                   </div>
-
                 </div>
 
-
                 <div className="grid gap-4 md:grid-cols-2">
-
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                       Total Assets
@@ -771,7 +695,6 @@ export default function FinancialRecordsWorkspace() {
                       required
                     />
                   </div>
-
 
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-700">
@@ -797,7 +720,6 @@ export default function FinancialRecordsWorkspace() {
                     />
                   </div>
 
-
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                       Total Liabilities
@@ -822,7 +744,6 @@ export default function FinancialRecordsWorkspace() {
                     />
                   </div>
 
-
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                       Current Liabilities
@@ -846,19 +767,12 @@ export default function FinancialRecordsWorkspace() {
                       required
                     />
                   </div>
-
                 </div>
-
               </div>
 
-
-              {/* Performance */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
-
                 <div className="mb-4 flex items-center gap-3">
-
                   <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-
                     <svg
                       width="18"
                       height="18"
@@ -872,7 +786,6 @@ export default function FinancialRecordsWorkspace() {
                       <path d="M3 3v18h18" />
                       <path d="m7 15 4-4 3 3 5-7" />
                     </svg>
-
                   </div>
 
                   <div>
@@ -884,12 +797,9 @@ export default function FinancialRecordsWorkspace() {
                       Revenue, income and cash flow
                     </p>
                   </div>
-
                 </div>
 
-
                 <div className="grid gap-4">
-
                   <div>
                     <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                       Total Revenue
@@ -914,9 +824,7 @@ export default function FinancialRecordsWorkspace() {
                     />
                   </div>
 
-
                   <div className="grid gap-4 md:grid-cols-2">
-
                     <div>
                       <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                         Net Income
@@ -940,7 +848,6 @@ export default function FinancialRecordsWorkspace() {
                       />
                     </div>
 
-
                     <div>
                       <label className="mb-1.5 block text-sm font-semibold text-slate-700">
                         Operating Cash Flow
@@ -963,15 +870,10 @@ export default function FinancialRecordsWorkspace() {
                         required
                       />
                     </div>
-
                   </div>
-
                 </div>
-
               </div>
-
             </div>
-
 
             {error && (
               <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -979,12 +881,9 @@ export default function FinancialRecordsWorkspace() {
                   !
                 </span>
 
-                <span>
-                  {error}
-                </span>
+                <span>{error}</span>
               </div>
             )}
-
 
             {success && (
               <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
@@ -992,45 +891,30 @@ export default function FinancialRecordsWorkspace() {
                   ✓
                 </span>
 
-                <span>
-                  {success}
-                </span>
+                <span>{success}</span>
               </div>
             )}
 
-
             <div className="flex justify-end border-t border-slate-200 pt-4">
-
               <button
                 type="submit"
                 disabled={saving}
                 className="inline-flex min-w-48 items-center justify-center rounded-xl bg-sky-950 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-900 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving
-                  ? (
-                      editingId !== null
-                        ? "Saving Changes..."
-                        : "Saving Record..."
-                    )
-                  : (
-                      editingId !== null
-                        ? "Save Changes"
-                        : "Save Financial Record"
-                    )}
+                  ? editingId !== null
+                    ? "Saving Changes..."
+                    : "Saving Record..."
+                  : editingId !== null
+                    ? "Save Changes"
+                    : "Save Financial Record"}
               </button>
-
             </div>
-
           </form>
-
         </section>
 
-
-        {/* Previous Records */}
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.06)]">
-
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-5">
-
             <div>
               <h2 className="text-lg font-bold text-slate-950">
                 Previous Records
@@ -1045,25 +929,22 @@ export default function FinancialRecordsWorkspace() {
               </p>
             </div>
 
-
             <button
               type="button"
-              onClick={loadRecords}
+              onClick={() => {
+                void loadRecords();
+              }}
               className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
             >
               ↻ Refresh
             </button>
-
           </div>
-
 
           {loading ? (
             <div className="flex min-h-40 items-center justify-center text-sm text-slate-500">
               Loading financial records...
             </div>
-
           ) : records.length === 0 ? (
-
             <div className="flex min-h-48 flex-col items-center justify-center px-6 py-8 text-center">
               <h3 className="font-bold text-slate-900">
                 No Financial Records Yet
@@ -1073,17 +954,11 @@ export default function FinancialRecordsWorkspace() {
                 Add your first financial record using the form above.
               </p>
             </div>
-
           ) : (
-
             <div className="overflow-x-auto">
-
               <table className="w-full min-w-[900px] border-collapse">
-
                 <thead>
-
                   <tr className="border-b border-slate-200 bg-slate-50/80">
-
                     <th className="px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
                       Year
                     </th>
@@ -1111,24 +986,20 @@ export default function FinancialRecordsWorkspace() {
                     <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wider text-slate-500">
                       Actions
                     </th>
-
                   </tr>
-
                 </thead>
 
-
                 <tbody className="divide-y divide-slate-100">
-
                   {records.map(
                     (record) => (
-
                       <tr
                         key={record.id}
                         className="transition hover:bg-slate-50/70"
                       >
-
                         <td className="px-5 py-4 font-bold text-slate-900">
-                          {record.fiscal_year}
+                          {
+                            record.fiscal_year
+                          }
                         </td>
 
                         <td className="px-5 py-4 text-sm text-slate-700">
@@ -1161,11 +1032,8 @@ export default function FinancialRecordsWorkspace() {
                           )}
                         </td>
 
-
                         <td className="px-5 py-4">
-
                           <div className="flex justify-end gap-2">
-
                             <button
                               type="button"
                               onClick={() =>
@@ -1177,7 +1045,6 @@ export default function FinancialRecordsWorkspace() {
                             >
                               Edit
                             </button>
-
 
                             <button
                               type="button"
@@ -1197,37 +1064,22 @@ export default function FinancialRecordsWorkspace() {
                                 ? "Deleting..."
                                 : "Delete"}
                             </button>
-
                           </div>
-
                         </td>
-
                       </tr>
-
                     )
                   )}
-
                 </tbody>
-
               </table>
-
             </div>
-
           )}
-
         </section>
-
       </div>
 
-
-      {/* Delete Confirmation Modal */}
       {recordToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 backdrop-blur-sm">
-
           <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
-
             <div className="flex items-start gap-4">
-
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-600">
                 <svg
                   width="22"
@@ -1247,9 +1099,7 @@ export default function FinancialRecordsWorkspace() {
                 </svg>
               </div>
 
-
               <div className="flex-1">
-
                 <h2 className="text-lg font-bold text-slate-950">
                   Delete Financial Record?
                 </h2>
@@ -1257,33 +1107,28 @@ export default function FinancialRecordsWorkspace() {
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   You are about to delete the financial record for fiscal year{" "}
                   <span className="font-bold text-slate-800">
-                    {recordToDelete.fiscal_year}
-                  </span>.
-                  This action cannot be undone.
+                    {
+                      recordToDelete.fiscal_year
+                    }
+                  </span>
+                  . This action cannot be undone.
                 </p>
-
               </div>
-
             </div>
 
-
             <div className="mt-6 flex justify-end gap-3">
-
               <button
                 type="button"
                 disabled={
                   deletingId !== null
                 }
                 onClick={() =>
-                  setRecordToDelete(
-                    null
-                  )
+                  setRecordToDelete(null)
                 }
                 className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
               >
                 Cancel
               </button>
-
 
               <button
                 type="button"
@@ -1299,14 +1144,10 @@ export default function FinancialRecordsWorkspace() {
                   ? "Deleting..."
                   : "Delete Record"}
               </button>
-
             </div>
-
           </div>
-
         </div>
       )}
-
     </>
   );
 }
